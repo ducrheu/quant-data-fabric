@@ -50,3 +50,56 @@ def test_reverse_symbol_mapping_round_trips():
     assert to_bs_code("600519.SH") == "sh.600519"
     assert to_bs_code("000024.SZ") == "sz.000024"
     assert to_ts_code(to_bs_code("600519.SH")) == "600519.SH"
+
+def test_normalize_many_emits_three_metrics():
+    raw = RawRecord(
+        source="baostock",
+        ingest_time=datetime(2025, 4, 13),
+        raw_data={
+            "code": "sh.600551",
+            "statDate": "2024-12-31",
+            "pubDate": "2025-04-12",
+            "netProfit": "405058327.03",
+            "roeAvg": "0.069596",
+            "gpMargin": "0.100816",
+        },
+    )
+    records = BaostockFinancialNormalizer().normalize_many(raw)
+
+    assert [r.metric_name for r in records] == ["net_income", "roe_avg", "gp_margin"]
+    assert records[1].value == 0.069596
+    assert records[1].available_time == datetime(2025, 4, 12)
+
+def test_normalize_many_skips_missing_metric_but_keeps_others():
+    raw = RawRecord(
+        source="baostock",
+        ingest_time=datetime(2025, 4, 13),
+        raw_data={
+            "code": "sh.600551",
+            "statDate": "2024-12-31",
+            "pubDate": "2025-04-12",
+            "netProfit": "405058327.03",
+            "roeAvg": "0.069596",
+            "gpMargin": "",
+        },
+    )
+    records = BaostockFinancialNormalizer().normalize_many(raw)
+
+    assert [r.metric_name for r in records] == ["net_income", "roe_avg"]
+
+def test_normalize_many_keeps_zero_value():
+    raw = RawRecord(
+        source="baostock",
+        ingest_time=datetime(2025, 4, 13),
+        raw_data={
+            "code": "sh.600551",
+            "statDate": "2024-12-31",
+            "pubDate": "2025-04-12",
+            "netProfit": "0",
+            "roeAvg": "0",
+            "gpMargin": "0",
+        },
+    )
+    records = BaostockFinancialNormalizer().normalize_many(raw)
+
+    assert [r.value for r in records] == [0.0, 0.0, 0.0]

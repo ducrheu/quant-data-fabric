@@ -14,6 +14,25 @@ from datetime import datetime
 from src.domain.financial import FinancialRecord
 from src.normalizers.base import BaseNormalizer
 
+METRIC_MAP = {
+    "net_income": "netProfit",
+    "roe_avg": "roeAvg",
+    "gp_margin": "gpMargin",
+}
+
+
+def to_float(value) -> float | None:
+    """原始值 -> float 空值/非法返回 None，0，原样保存"""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
 def to_ts_code(bs_code:str) -> str:
     """`sh.600519` -> `600519.SH`"""
     market, code = bs_code.split(".")
@@ -27,14 +46,30 @@ def to_bs_code(ts_code: str) -> str:
 
 class BaostockFinancialNormalizer(BaseNormalizer):
     def normalize(self, raw):
+        for record in self.normalize_many(raw):
+            if record.metric_name == "net_income":
+                return record
+        raise ValueError(f"no net_income in baostock profit row: {raw.raw_data.get('code')}")
+    
+    def normalize_many(self, raw):
         data = raw.raw_data
+        event_time = datetime.strptime(data["statDate"], "%Y-%m-%d")
+        available_time = datetime.strptime(data["pubDate"], "%Y-%m-%d")
 
-        return FinancialRecord(
-            symbol=to_ts_code(data["code"]),
-            metric_name="net_income",
-            value=float(data["netProfit"]),
-            event_time=datetime.strptime(data["statDate"], "%Y-%m-%d"),
-            available_time=datetime.strptime(data["pubDate"], "%Y-%m-%d"),
-            processing_time=raw.ingest_time,
-            source=raw.source,
-        )
+        records = []
+        for metric_name, field in METRIC_MAP.items():
+            value = to_float(data.get(field))
+            if value is None:
+                continue
+            records.append(
+                FinancialRecord(
+                    symbol=to_ts_code(data["code"]),
+                    metric_name=metric_name,
+                    value=value,
+                    event_time=event_time,
+                    available_time=available_time,
+                    processing_time=raw.ingest_time,
+                    source=raw.source,
+                )
+            )
+        return records

@@ -7,8 +7,8 @@ from src.validators.financial import validate_income_raw
 
 
 class IngestResult(BaseModel):
-    total: int = 0
-    saved: int = 0
+    total: int = 0  # 原始行数（一次 API 返回多少行）
+    saved: int = 0  # 落库的事实条数（一行可能产出多条，所以可能 > total）
     restated: int = 0
     skipped: int = 0
     failed: int = 0
@@ -62,15 +62,23 @@ class FinancialPipeline:
                 result.errors.append(f"row {index}: {errors}")
                 continue
 
-            record = self.normalizer.normalize(raw)
-            outcome = self.repository.save(record, result.batch_id)
+            records = self.normalizer.normalize_many(raw)
 
-            if outcome == SaveOutcome.DUPLICATE:
-                result.skipped += 1
-            else:
-                result.saved += 1
-                if outcome == SaveOutcome.RESTATED:
+            if not records:
+                result.failed += 1
+                result.errors.append(f"row {index}: no usable metric")
+                continue
+
+            for record in records:
+                outcome = self.repository.save(record, result.batch_id)
+
+                if outcome == SaveOutcome.DUPLICATE:
+                    result.skipped += 1
+                elif outcome == SaveOutcome.RESTATED:
+                    result.saved += 1
                     result.restated += 1
+                else:
+                    result.saved += 1
 
         if self.batch_repository is not None:
             status = "success" if result.failed == 0 else "partial"
