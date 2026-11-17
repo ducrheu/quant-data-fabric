@@ -17,6 +17,13 @@ FACTOR_ROE = "fin_roe_avg"
 FACTOR_GP_MARGIN = "fin_gp_margin"
 FACTOR_ASSET_TURN = "fin_asset_turn"
 
+from src.domain.financial import FinancialRecord
+
+FACTOR_METRIC_MAP = {
+    "roe_avg": FACTOR_ROE,
+    "gp_margin": FACTOR_GP_MARGIN,
+}
+
 RATIO_SANITY_LIMIT = 5.0
 
 def is_usable_ratio(value: float | None) -> bool:
@@ -55,3 +62,26 @@ def to_factor_record(
         trade_time=pub_date,
         value=value,
     )
+
+def fact_to_factor(fact: FinancialRecord) -> FactorRecord | None:
+    """一条财务事实 -> 一条因子；不是因子指标则返回 None。"""
+    factor_name = FACTOR_METRIC_MAP.get(fact.metric_name)
+    if factor_name is None:
+        return None
+    if not is_usable_ratio(fact.value):
+        return None
+    return FactorRecord(
+        symbol=fact.symbol,
+        factor_name=factor_name,
+        trade_time=fact.available_time,
+        value=fact.value,
+    )
+
+def facts_to_factors(facts: list[FinancialRecord]) -> list[FactorRecord]:
+    """批量派生，逐条过滤掉非因子指标与不可用值。"""
+    factors = []
+    for fact in facts:
+        factor = fact_to_factor(fact)
+        if factor is not None:
+            factors.append(factor)
+    return factors
