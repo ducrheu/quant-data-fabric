@@ -221,7 +221,6 @@ def test_pipeline_runs_baostock_source_end_to_end(tmp_path):
         repository,
         validator=validate_baostock_profit_raw,
         source="baostock",
-        api_name="profit",
     )
 
     result = pipeline.run(code="sh.600519", year=2024, quarter=4)

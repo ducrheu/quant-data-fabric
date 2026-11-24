@@ -43,7 +43,7 @@ def _ingest_maotai(repository):
     client = FakeBaostockClient([
         ["sh.600519", "2025-04-03", "2024-12-31", "89334728025.90", "68.642173"]
     ])
-    raw = BaostockFinancialConnector(client).fetch_profit("sh.600519", 2024, 4)[0]
+    raw = BaostockFinancialConnector(client).fetch("sh.600519", 2024, 4)[0]
     return BaostockFinancialNormalizer().normalize(raw)
 
 def test_pit_gate_hides_row_before_disclosure(repository):

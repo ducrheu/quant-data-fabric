@@ -31,7 +31,6 @@ class FinancialPipeline:
         batch_repository: IngestBatchRepository | None = None,
         validator=None,
         source: str = "tushare",
-        api_name: str = "income",
     ):
         self.connector = connector
         self.normalizer = normalizer
@@ -39,7 +38,7 @@ class FinancialPipeline:
         self.batch_repository = batch_repository
         self.validator = validator or validate_income_raw
         self.source = source
-        self.api_name = api_name
+        self.api_name = connector.api
 
     def run(self, **params) -> IngestResult:
         result = IngestResult()

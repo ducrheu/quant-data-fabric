@@ -25,7 +25,6 @@ from src.universe import load_universe
 from src.validators.baostock_financial import validate_baostock_profit_raw
 
 SOURCE = "baostock"
-API_NAME = "profit"
 REQUEST_INTERVAL_SECONDS = 0.5
 MAX_ATTEMPTS = 3
 RETRY_WAIT_SECONDS = 2
@@ -97,7 +96,6 @@ def main():
             IngestBatchRepository(FINANCIAL_DB_PATH),
             validator=validate_baostock_profit_raw,
             source=SOURCE,
-            api_name=API_NAME,
         )
         log_repo = FinancialIngestLogRepository(FINANCIAL_DB_PATH)
 

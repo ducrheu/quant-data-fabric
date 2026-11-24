@@ -6,6 +6,7 @@ from datetime import datetime
 class TushareConnector:
     def __init__(self, client):
         self.client = client
+        self.api = "income"
 
     def fetch_income(self, ts_code: str, start_date: str, end_date: str):
         df = self.client.income(
