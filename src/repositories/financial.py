@@ -145,6 +145,32 @@ class FinancialRepository:
             params,
         ).fetchone()
 
+    def list_facts(self, metric_name: str, source: str) -> list[FinancialRecord]:
+        """按指标 + 源批量读全部版本，按 (symbol, event_time, revision_id) 排序。"""
+        rows = self.con.execute(
+            """
+            SELECT symbol, metric_name, value, event_time, available_time, processing_time, source, revision_id
+            FROM financial_fact
+            WHERE metric_name = ? AND source = ?
+            ORDER BY symbol, event_time, revision_id
+            """,
+            [metric_name, source],
+        ).fetchall()
+
+        return [
+            FinancialRecord(
+                symbol=row[0],
+                metric_name=row[1],
+                value=row[2],
+                event_time=row[3],
+                available_time=row[4],
+                processing_time=row[5],
+                source=row[6],
+                revision_id=row[7],
+            )
+            for row in rows
+        ]
+
     def close(self):
         self.con.close()
 
