@@ -1,8 +1,8 @@
 """Manual run: 用 baostock 回填财务数据（季频），断点可续。
 
 用法：
-    python run_financial_backfill.py            # 全部待办 (code, year, quarter)
-    python run_financial_backfill.py 300        # 只做前 300 个待办（试跑，推荐第一次这么跑）
+    python -m scripts.ingest.run_financial_backfill            # 全部待办 (code, year, quarter)
+    python -m scripts.ingest.run_financial_backfill 300        # 只做前 300 个待办（试跑，推荐第一次这么跑）
 
 断点恢复靠"再跑一次"：做完的键由 financial_ingest_log 跳过，失败的下次重跑。
 撞到配额 / 权限 / 登录类错误时主动停下，不把剩余任务刷成失败。

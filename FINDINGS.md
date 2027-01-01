@@ -25,7 +25,7 @@
 | 交易日 | 417 天（2025-01-02 ~ 2026-09-18） | `data/trading_days.json` |
 | 行情行数 | 124,045 | `data/price.duckdb` |
 | 因子行数 | 118,058（299 只；`600898.SH` 仅 7 根 bar，不足 20 日窗口） | `data/factor.duckdb` |
-| 可评价样本 | 112,078 行 / 377 个交易日 / 299 只 | `run_analysis.py` |
+| 可评价样本 | 112,078 行 / 377 个交易日 / 299 只 | `scripts/research/run_analysis.py` |
 
 ## 3. 评价方法
 
@@ -164,8 +164,10 @@ rank IC 在两种可信口径下都显著；多空价差在同样两种口径下
 ## 9. 复现命令
 
 ```bash
-python -m pytest -q        # 116 passed
-python run_factor.py       # 从行情库重算因子 → data/factor.duckdb
-python run_analysis.py     # 输出本文档第 2、4 节的全部数字（三种显著口径并列）
-python run_backtest.py     # 输出第 5 节的回测与成本敏感性表（非重叠，次日开盘成交）
+python -m pytest -q                             # 运行测试套件（38 个文件，155 个用例）
+python -m scripts.research.run_factor           # 从行情库重算因子 → data/factor.duckdb
+python -m scripts.research.run_analysis         # 输出本文档第 2、4 节的全部数字（三种显著口径并列）
+python -m scripts.research.run_backtest         # 输出第 5 节的回测与成本敏感性表（非重叠，次日开盘成交）
+python -m scripts.research.run_sensitivity      # 动量窗口参数敏感性（H = 10 / 20 / 40）
+python -m scripts.research.run_neutralize       # 流动性（log amount）中性化对比
 ```

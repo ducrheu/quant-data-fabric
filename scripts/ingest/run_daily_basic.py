@@ -1,8 +1,8 @@
 """Manual run: ingest daily_basic (市值 / 换手 / 估值) for the universe, day by day.
 
 用法：
-    python run_daily_basic.py        # 全部交易日
-    python run_daily_basic.py 5      # 只处理前 5 个待办交易日（试跑）
+    python -m scripts.ingest.run_daily_basic        # 全部交易日
+    python -m scripts.ingest.run_daily_basic 5      # 只处理前 5 个待办交易日（试跑）
 
 断点恢复靠"再跑一次"：成功过的日子由 ingest_log 跳过，失败的下次重跑。
 撞到配额 / 权限限制时**主动停下**，不会把剩余日期刷成失败。
@@ -102,8 +102,8 @@ def main():
     symbols = load_universe()
     dates = load_trading_days()
 
-    done = log_repo.done_dates(SOURCE)
-    todo = [day for day in dates if day not in done]
+    done = log_repo.done_dates(LOG_SOURCE)
+    todo = [day for day in dates if to_date(day) not in done]
     if limit is not None:
         todo = todo[:limit]
 
@@ -118,7 +118,7 @@ def main():
         if error is not None:
             failed += 1
             log_repo.record(
-                to_date(trade_date), SOURCE, "failed",
+                to_date(trade_date), LOG_SOURCE, "failed",
                 market_rows=market_rows, kept=kept, saved=saved, skipped=0, failed=1,
                 error=error,
             )
@@ -131,7 +131,7 @@ def main():
         else:
             ok += 1
             log_repo.record(
-                to_date(trade_date), SOURCE, "success",
+                to_date(trade_date), LOG_SOURCE, "success",
                 market_rows=market_rows, kept=kept, saved=saved, skipped=kept - saved, failed=0, error=None,
             )
             print(

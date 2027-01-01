@@ -12,12 +12,11 @@ import math
 from datetime import datetime
 
 from src.domain.factor import FactorRecord
+from src.domain.financial import FinancialRecord
 
 FACTOR_ROE = "fin_roe_avg"
 FACTOR_GP_MARGIN = "fin_gp_margin"
 FACTOR_ASSET_TURN = "fin_asset_turn"
-
-from src.domain.financial import FinancialRecord
 
 FACTOR_METRIC_MAP = {
     "roe_avg": FACTOR_ROE,

@@ -1,8 +1,8 @@
 """Manual run: ingest whole-market daily bars for the universe, day by day.
 
 用法：
-    python run_ingest.py        # 全部交易日
-    python run_ingest.py 5      # 只处理前 5 个交易日（试跑）
+    python -m scripts.ingest.run_ingest        # 全部交易日
+    python -m scripts.ingest.run_ingest 5      # 只处理前 5 个交易日（试跑）
 
 断点恢复靠"再跑一次"：成功过的日子由 ingest_log 跳过，失败的下次重跑。
 """

@@ -68,7 +68,7 @@ def run_once(pipeline, tag):
     )
     print(
         f"  {tag}: total={result.total} saved={result.saved} "
-        f"restated={result.restated} skipped={result.skipped} failed={result.failed} "
+        f"restated={result.restated} skipped={result.skipped} "
         f"failed={result.failed} batch_id={result.batch_id}"
     )
     for err in result.errors:
@@ -151,6 +151,7 @@ def main():
         batch = batch_repository.get(restatement.batch_id)
         print(f"    重述批次的参数：{batch[3]}")
 
+        batch_repository.close()
         repository.close()
 if __name__ == "__main__":
     main()

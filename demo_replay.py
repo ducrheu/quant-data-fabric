@@ -4,10 +4,10 @@
     python demo_replay.py
 
 前提（数据不进 git，每台机器要自己建）：
-    python run_universe.py     # 股票池 + 交易日历快照
-    python run_ingest.py       # 按交易日摄入全市场行情
-    python run_factor.py       # 由行情派生 mom_20d
-    python run_financial_backfill.py   # 用 baostock 回填财务季频数据
+    python -m scripts.ingest.run_universe            # 股票池 + 交易日历快照
+    python -m scripts.ingest.run_ingest              # 按交易日摄入全市场行情
+    python -m scripts.research.run_factor            # 由行情派生 mom_20d
+    python -m scripts.ingest.run_financial_backfill  # 用 baostock 回填财务季频数据
 
 注意：本脚本以 read_only=True 打开数据库，绝不写入。
 """
@@ -24,10 +24,10 @@ def connect_read_only(path):
     """只读连接：缺库时给出可执行的补救命令，而不是抛栈"""
     if not os.path.exists(path):
         print(f"缺少 {path}")
-        print("  python run_universe.py")
-        print("  python run_ingest.py")
-        print("  python run_factor.py")
-        print("  python run_financial_backfill.py")
+        print("  python -m scripts.ingest.run_universe")
+        print("  python -m scripts.ingest.run_ingest")
+        print("  python -m scripts.research.run_factor")
+        print("  python -m scripts.ingest.run_financial_backfill")
         sys.exit(1)
     return duckdb.connect(path, read_only=True)
 
@@ -68,7 +68,7 @@ def main():
         ).fetchone()
     except duckdb.Error as exc:
         print(f"    ingest_log 不可用: {exc}")
-        print("     -> 先跑 python run_ingest.py")
+        print("     -> 先跑 python -m scripts.ingest.run_ingest")
         sys.exit(1)
 
     print(f"    ingest_log : success {log_days} 天, 累计 saved {log_saved:,} 行")
@@ -82,7 +82,7 @@ def main():
     print("[3] 因子评价")
     print("=" * 64)
     print("  数字见 FINDINGS.md 第 2、4 节，复现命令：")
-    print("    python run_analysis.py")
+    print("    python -m scripts.research.run_analysis")
     print("  本脚本不重复实现因子评价，避免同一个数字出现两个实现。")
 
     print()
@@ -92,7 +92,7 @@ def main():
     print("=" * 64)
     if not os.path.exists(FINANCIAL_DB_PATH):
         print(f"    缺少 {FINANCIAL_DB_PATH}")
-        print("     -> 先跑 python run_financial_backfill.py")
+        print("     -> 先跑 python -m scripts.ingest.run_financial_backfill")
     else:
         fin_con = duckdb.connect(FINANCIAL_DB_PATH, read_only=True)
         try:
