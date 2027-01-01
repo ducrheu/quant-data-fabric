@@ -49,7 +49,7 @@ Pipeline            编排整条链路，输出处理结果
 - **血缘由编排层建立**：批次边界只有 Pipeline 知道（它调一次 Connector），而读库
   权力在 Repository；因此 `batch_id` 由 Pipeline 生成、由 Repository 写入。
 
-因子域**不在这条链上**：`factor_daily` 由 `price_daily` 本地派生（`run_factor.py`），
+因子域**不在这条链上**：`factor_daily` 由本地数据派生（行情动量由 `scripts/research/run_factor.py` 派生，财报因子由 `src/pipelines/financial_factor.py` 派生），
 写入独立的 DuckDB。上面这条链只负责把外部数据搬进来，因子是链下游的派生计算。
 
 ## 项目速览
@@ -59,9 +59,9 @@ Pipeline            编排整条链路，输出处理结果
 | 行情数据 | 124,045 行（300 只 × 417 个交易日） |
 | 财务数据 | 2,393 行（300 只 × 8 季，2023Q1–2024Q4） |
 | 覆盖交易日 | 417 个交易日（2025-01-02 ~ 2026-09-18） |
-| 离线测试 | 117 个（31 个测试文件，全部无需网络） |
+| 离线测试 | 155 个用例（38 个测试文件，无需网络） |
 | 可复现 demo | 2 个：`demo.py` 全链路假数据；`demo_replay.py` 真实库回放 |
-| 因子评价 | `mom_20d` 三种口径；Spearman rank IC、分位组合、多空价差 |
+| 因子评价 | `mom_20d` 三种口径；Spearman rank IC、分位组合、多空价差、多窗口敏感性与流动性中性化 |
 | 摄入对账 | `ingest_log` 按日记录，支持断点恢复与“日志 vs 实际表”对账 |
 
 30 秒验证：
@@ -69,16 +69,17 @@ Pipeline            编排整条链路，输出处理结果
 ```bash
 python demo.py          # 假数据走完整链路，打印 PIT 四条保证 + 血缘
 python demo_replay.py   # 只读打开本地 DuckDB：行情规模 + 摄入对账 + 财务域 PIT
-pytest -q               # 117 个离线测试
+pytest -q               # 运行离线测试套件（38 个文件）
 ```
 
 ## 数据域
 
 | 数据域 | 数据源接口 | 领域模型 | 数据表 |
 |---|---|---|---|
-| 财务 | Baostock `query_profit_data`（Tushare `income` 本账号无权限） | `FinancialRecord` | `financial_fact` |
+| 财务 | Baostock `query_profit_data` / `query_dupont_data`（Tushare `income` 本账号无权限） | `FinancialRecord` | `financial_fact` |
 | 行情 | Tushare `daily`（按交易日全市场批量） | `PriceRecord` | `price_daily` |
-| 因子 | 由 `price_daily` 本地派生 | `FactorRecord` | `factor_daily` |
+| 每日指标 | Tushare `daily_basic` / Baostock 日线估值字段 | `DailyBasicRecord` | `daily_basic` |
+| 因子 | 由 `price_daily` / `financial_fact` 本地派生 | `FactorRecord` | `factor_daily` |
 
 因子不是外部数据源，而是行情数据的派生结果：
 `mom_20d = close_t / close_{t-20} − 1`，只使用截至 `t` 的收盘价，因此不存在未来函数。
@@ -119,7 +120,7 @@ pytest -q               # 117 个离线测试
   `market_rows / kept / saved / skipped`；重跑时跳过已成功的交易日，失败的下次重跑，
   收尾时对账"日志说成功的天"与"价格表里实际存在的天"。
 - **因子评价可测试**：rank IC、分位组合、多空价差、重叠感知的 t 值都放在
-  `src/factors/evaluate.py`，是纯函数、可单测；`run_analysis.py` 只负责打印。
+  `src/factors/evaluate.py`，是纯函数、可单测；`scripts/research/run_analysis.py` 只负责打印。
 
 ## 设计取舍
 
@@ -170,26 +171,36 @@ repo.get_pit(
 
 ```
 src/
-├── config.py          配置与密钥加载（从 .env 读取）与各数据库路径
-├── connectors/        数据接入层（Baostock 财务 / Tushare 财务 / Tushare 行情 / CSV）
-├── domain/            领域模型层（RawRecord / FinancialRecord / PriceRecord / FactorRecord）
-├── normalizers/       规范化层（源字段 → 统一模型）
-├── validators/        校验层（格式校验 + 业务校验）
-├── repositories/      存储层（财务 / 财务断点日志 / 行情 / 因子 / 摄入日志 / 摄入批次）
-├── factors/           因子层（动量因子计算 + 因子评价指标 + 回测引擎）
-├── pipelines/         编排层（串联链路并统计结果）
-├── trading_calendar.py 交易日历快照的读写
-└── universe.py        股票池快照的读写与可复现抽样
-tests/                 单元测试与集成测试（31 个文件，无需网络）
-demo.py                离线演示入口：假数据走完整链路，演示 PIT 四条保证 + 数据血缘（5 段）
-demo_replay.py         真实库回放：只读打开本地 DuckDB，打印规模与摄入对账
-run_universe.py        构建参考数据快照（股票池 + 交易日历，需要网络与 token）
-run_ingest.py          按交易日摄入全市场行情（需要网络与 token，支持断点恢复）
-run_financial_backfill.py  用 Baostock 回填财务季频数据（需要网络，支持断点恢复）
-run_daily.py           旧入口：单只股票行情摄入（仅剩旧 10 只池，待清理）
-run_factor.py          从行情库计算 mom_20d 因子（本地）
-run_analysis.py        因子评价研究脚本（IC / 分位组合 / 多空价差，本地）
-run_backtest.py        非重叠回测（每 20 日调仓、次日开盘成交、含成本敏感性，本地）
+├── config.py                  配置与密钥加载（从 .env 读取）与各数据库路径
+├── connectors/                数据接入层（Baostock 财务与估值 / Tushare 财务与行情 / CSV）
+├── domain/                    领域模型层（RawRecord / FinancialRecord / PriceRecord / DailyBasicRecord / FactorRecord）
+├── normalizers/               规范化层（源字段 → 统一模型）
+├── validators/                校验层（格式校验 + 业务校验）
+├── repositories/              存储层（财务 / 财务断点日志 / 行情 / 每日指标 / 因子 / 摄入日志 / 摄入批次）
+├── factors/                   因子层（动量与财报因子计算 / 中性化 / 因子评价指标 / 回测引擎）
+├── pipelines/                 编排层（行情 / 财务 / 动量因子 / 财报因子派生流水线）
+├── trading_calendar.py        交易日历快照的读写
+└── universe.py                股票池快照的读写与可复现抽样
+scripts/
+├── ingest/
+│   ├── run_universe.py        构建参考数据快照（股票池 + 交易日历，需要网络与 token）
+│   ├── run_ingest.py          按交易日摄入全市场行情（需要网络与 token，支持断点恢复）
+│   ├── run_daily_basic.py     按交易日摄入 Tushare daily_basic（市值/换手/估值，支持断点恢复）
+│   ├── run_daily_basic_backfill.py  用 Baostock 回填 daily_basic（换手/PE/PB，无需 token）
+│   └── run_financial_backfill.py    用 Baostock 回填财务季频数据（需要网络，支持断点恢复）
+└── research/
+    ├── run_factor.py          从行情库计算 mom_20d 因子（本地）
+    ├── run_analysis.py        因子评价研究脚本（IC / 分位组合 / 多空价差，本地）
+    ├── run_backtest.py        非重叠回测（每 20 日调仓、次日开盘成交、含成本敏感性，本地）
+    ├── run_sensitivity.py     动量窗口参数敏感性检验（H ∈ {10, 20, 40}，本地）
+    └── run_neutralize.py      流动性（log amount）中性化对比检验（本地）
+tests/                         单元测试与集成测试（38 个文件，155 个用例，无需网络）
+data/
+├── universe.json              股票池参考快照（300 只）
+├── trading_days.json          交易日历快照（417 个交易日）
+└── raw/financial.csv          CSV 连接器测试/示例数据
+demo.py                        离线演示入口：假数据走完整链路，演示 PIT 四条保证 + 数据血缘（5 段）
+demo_replay.py                 真实库回放：只读打开本地 DuckDB，打印规模与摄入对账
 ```
 
 ## 快速开始
@@ -197,23 +208,26 @@ run_backtest.py        非重叠回测（每 20 日调仓、次日开盘成交�
 需要 Python 3.11 及以上。
 
 ```bash
-pip install -e .
+pip install -e ".[dev]"
 
 # 在项目根目录创建 .env，写入你的 Tushare token（不要提交到 Git）
 # TUSHARE_TOKEN=***
 
-python demo.py            # 离线演示：假数据、零网络，演示 PIT 四条保证 + 数据血缘
+python demo.py                                  # 离线演示：假数据、零网络，演示 PIT 四条保证 + 数据血缘
 
-python run_universe.py    # 重建股票池与交易日历快照（需要网络与 token）
-python run_ingest.py 5    # 只摄入前 5 个交易日（试跑）；不带参数则摄入全部
-python run_financial_backfill.py 5   # 用 Baostock 回填 5 个财务请求（试跑）
-python run_factor.py      # 由行情库计算 mom_20d
+python -m scripts.ingest.run_universe           # 重建股票池与交易日历快照（需要网络与 token）
+python -m scripts.ingest.run_ingest 5           # 只摄入前 5 个交易日（试跑）；不带参数则摄入全部
+python -m scripts.ingest.run_financial_backfill 5     # 用 Baostock 回填 5 个财务请求（试跑）
+python -m scripts.ingest.run_daily_basic_backfill 10  # 用 Baostock 回填 10 只估值/换手（试跑）
+python -m scripts.research.run_factor           # 由行情库计算 mom_20d
 
-python demo_replay.py     # 回放真实库：数据规模 + 摄入对账（需先建库）
-python run_analysis.py    # 输出 IC、分位组合收益与多空价差（三种显著口径）
-python run_backtest.py    # 非重叠回测：净值 / 年化 / Sharpe / 回撤 / 换手 + 成本敏感性
+python demo_replay.py                           # 回放真实库：数据规模 + 摄入对账（需先建库）
+python -m scripts.research.run_analysis         # 输出 IC、分位组合收益与多空价差（三种显著口径）
+python -m scripts.research.run_backtest         # 非重叠回测：净值 / 年化 / Sharpe / 回撤 / 换手 + 成本敏感性
+python -m scripts.research.run_sensitivity      # 动量窗口参数敏感性（H = 10 / 20 / 40）
+python -m scripts.research.run_neutralize       # 流动性（log amount）中性化对比
 
-python -m pytest          # 运行全部测试，无需网络
+python -m pytest                                # 运行全部测试，无需网络
 ```
 
 注：`data/*.duckdb` 不进 Git，所以 `demo_replay.py` 需要先跑上面三条建库命令；
@@ -249,9 +263,7 @@ python -m pytest          # 运行全部测试，无需网络
 
 ## 已知局限
 
-- 财务域已接入真实数据：Baostock `query_profit_data`，300 只 × 8 季（2023Q1–2024Q4），
-  指标目前只有 `net_income`（单位：元；合并口径，含少数股东损益）。Tushare `income`
-  接口需要 2000 积分，本账号仍无权限。
+- 财务域已接入真实数据：Baostock `query_profit_data` / `query_dupont_data`，已扩展支持多财务指标（`net_income`、`roe_avg`、`gp_margin` 等）及财报因子派生流水线；Tushare `income` 接口需要 2000 积分，本账号仍无权限。
 - Baostock **没有修订版本链**——一个 `(code, statDate)` 只有一行，因此从该源进来的
   财务事实 `revision_id` 恒为 1，`RESTATED` 分支不会被它触发。这是数据源能力边界，不是 bug。
 - 财务披露粒度是**日**不是**时**：`available_time <= as_of` 会把披露**当日**算作可得。
@@ -265,12 +277,11 @@ python -m pytest          # 运行全部测试，无需网络
 - 行情域当前为 300 只股票池、417 个交易日、约 12.4 万行；价格为**未复权**数据，
   除权除息会造成价格跳空，尚未接入复权因子。
 - 行情域尚未做增量调度与性能优化：摄入靠手动重跑，逐日串行请求。
-- 因子域目前只有 `mom_20d` 一个因子、一个窗口；评价未做行业/市值中性化。
+- 中性化目前仅提供了成交额代理脚本（`scripts/research/run_neutralize.py`），完整的市值/行业中性化需等待 `daily_basic` 市值字段与行业分类数据补齐。
 - **回测样本极短**：只有 **19 个非重叠调仓周期**，年化与 Sharpe 都不可外推
   （去掉最负的 2 期，总收益即从 −27.82% 翻为 +4.78%）；成本模型为对称近似，
   未区分卖出印花税与买入佣金。
 - 退市或长期停牌的股票在最后 20 个交易日内没有前瞻收益，会被因子评价自动剔除。
-- `run_daily.py` 仍指向旧的 10 只池并写死了结束日期，属于历史遗留入口。
 
 ## 因子研究结论
 

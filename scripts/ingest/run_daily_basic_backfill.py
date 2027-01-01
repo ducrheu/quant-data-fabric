@@ -1,8 +1,8 @@
 """Manual run: 用 baostock 回填 daily_basic（收盘 / 换手 / PE / PB），按证券拉区间。
 
 用法：
-    python run_daily_basic_backfill.py        # 全部 300 只
-    python run_daily_basic_backfill.py 10     # 只做前 10 只（试跑）
+    python -m scripts.ingest.run_daily_basic_backfill        # 全部 300 只
+    python -m scripts.ingest.run_daily_basic_backfill 10     # 只做前 10 只（试跑）
 
 幂等：唯一键 (symbol, trade_time, source)，重复跑不会多出行。
 不建断点表：300 次调用约 3–5 分钟，重跑即可；失败的下次自动补。

@@ -70,7 +70,7 @@ def main():
     n_periods = len(result)
 
     print(
-        f"factor={FACTOR_NAME} step={HORIZON} quantiles={QUANTILES}"
+        f"factor={FACTOR_NAME} step={HORIZON} quantiles={QUANTILES} "
         f"price={EXECUTION_PRICE}"
     )
 
@@ -110,7 +110,7 @@ def main():
         f"年化与 Sharpe 都是小样本估计。"
     )
     print(
-        f"! 未计交易成本；按平均换手 {result['turnover'].mean():.2%} 估算，"
+        f"! 成本模型为对称近似（未区分卖出印花税与买入佣金）；按平均换手 {result['turnover'].mean():.2%} 估算，"
         f"每期成本 ~= 换手 x 2 x 单边费率。"
     )
     print("! 价格为未复权，除权除息会造成假信号。")
